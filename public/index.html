@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚦 Nagpur Traffic Estimator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1rem;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+        .tab {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 0.8rem 1.5rem;
+            margin: 0.2rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .tab:hover, .tab.active {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s ease-in;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            font-size: 1rem;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background: #45a049;
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .result {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+            border-left: 4px solid #4CAF50;
+        }
+        .error {
+            border-left-color: #f44336;
+            background: rgba(244, 67, 54, 0.1);
+        }
+        .loading {
+            text-align: center;
+            padding: 2rem;
+        }
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .zone-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .zone-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1rem;
+            border-radius: 10px;
+            border-left: 4px solid #2196F3;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 0.5rem;
+        }
+        .status-healthy { background: #4CAF50; }
+        .status-warning { background: #FF9800; }
+        .status-error { background: #f44336; }
+        pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        @media (max-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            .tabs {
+                flex-direction: column;
+            }
+            .tab {
+                margin: 0.2rem 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚦 Nagpur Traffic Estimator</h1>
+            <p>📍 Hyperlocal Traffic Intelligence for Nagpur City</p>
+            <div id="systemStatus">
+                <span class="status-indicator status-healthy"></span>
+                <span>System Status: <strong>Checking...</strong></span>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="estimate">🚗 Traffic Estimate</button>
+            <button class="tab" data-tab="route">🛣️ Route Optimizer</button>
+            <button class="tab" data-tab="parking">🅿️ Smart Parking</button>
+            <button class="tab" data-tab="congestion">🚨 Live Congestion</button>
+            <button class="tab" data-tab="safety">🛡️ Safety Alerts</button>
+            <button class="tab" data-tab="zones">🏙️ City Zones</button>
+            <button class="tab" data-tab="api">🔧 API Docs</button>
+        </div>
+
+        <!-- Traffic Estimate Tab -->
+        <div id="estimate" class="tab-content active">
+            <h2>🚗 Get Traffic Estimate</h2>
+            <form id="estimateForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>📍 From Location</label>
+                        <input type="text" id="fromAddress" placeholder="e.g., Zero Mile Monument" required>
+                        <div class="form-row" style="margin-top: 0.5rem;">
+                            <input type="number" id="fromLat" placeholder="Latitude" step="any" required>
+                            <input type="number" id="fromLng" placeholder="Longitude" step="any" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>📍 To Location</label>
+                        <input type="text" id="toAddress" placeholder="e.g., Medical Square" required>
+                        <div class="form-row" style="margin-top: 0.5rem;">
+                            <input type="number" id="toLat" placeholder="Latitude" step="any" required>
+                            <input type="number" id="toLng" placeholder="Longitude" step="any" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>⏰ Departure Time (Optional)</label>
+                    <input type="datetime-local" id="departureTime">
+                </div>
+                <button type="submit">🔍 Get Traffic Estimate</button>
+            </form>
+            <div id="estimateResult"></div>
+        </div>
+
+        <!-- Route Optimizer Tab -->
+        <div id="route" class="tab-content">
+            <h2>🛣️ Route Optimizer</h2>
+            <form id="routeForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>📍 From Location</label>
+                        <input type="text" id="routeFromAddress" placeholder="e.g., Zero Mile Monument" required>
+                        <div class="form-row" style="margin-top: 0.5rem;">
+                            <input type="number" id="routeFromLat" placeholder="Latitude" step="any" required>
+                            <input type="number" id="routeFromLng" placeholder="Longitude" step="any" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>📍 To Location</label>
+                        <input type="text" id="routeToAddress" placeholder="e.g., Medical Square" required>
+                        <div class="form-row" style="margin-top: 0.5rem;">
+                            <input type="number" id="routeToLat" placeholder="Latitude" step="any" required>
+                            <input type="number" id="routeToLng" placeholder="Longitude" step="any" required>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit">🗺️ Get Optimized Route</button>
+            </form>
+            <div id="routeResult"></div>
+        </div>
+
+        <!-- Smart Parking Tab -->
+        <div id="parking" class="tab-content">
+            <h2>🅿️ Smart Parking Finder</h2>
+            <form id="parkingForm">
+                <div class="form-group">
+                    <label>📍 Destination</label>
+                    <input type="text" id="parkingAddress" placeholder="e.g., Medical Square" required>
+                    <div class="form-row" style="margin-top: 0.5rem;">
+                        <input type="number" id="parkingLat" placeholder="Latitude" step="any" required>
+                        <input type="number" id="parkingLng" placeholder="Longitude" step="any" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>👤 User Type</label>
+                        <select id="parkingUserType">
+                            <option value="commuter">Daily Commuter</option>
+                            <option value="tourist">Tourist/Visitor</option>
+                            <option value="delivery">Delivery Driver</option>
+                            <option value="shopper">Shopper</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>⏰ Duration (hours)</label>
+                        <input type="number" id="parkingDuration" value="2" min="0.5" max="24" step="0.5">
+                    </div>
+                </div>
+                <button type="submit">🔍 Find Parking</button>
+            </form>
+            <div id="parkingResult"></div>
+        </div>
+
+        <!-- Live Congestion Tab -->
+        <div id="congestion" class="tab-content">
+            <h2>🚨 Live Congestion Monitor</h2>
+            <div class="form-row">
+                <button onclick="loadHotspots()">🔥 Current Hotspots</button>
+                <button onclick="getPeakHourAdvice()">⏰ Peak Hour Advice</button>
+            </div>
+            <div class="form-group">
+                <label>👤 User Type for Advice</label>
+                <select id="congestionUserType">
+                    <option value="commuter">Daily Commuter</option>
+                    <option value="tourist">Tourist/Visitor</option>
+                    <option value="delivery">Delivery Driver</option>
+                </select>
+            </div>
+            <div id="congestionResult"></div>
+        </div>
+
+        <!-- Safety Alerts Tab -->
+        <div id="safety" class="tab-content">
+            <h2>🛡️ Safety & Security</h2>
+            <div class="form-row">
+                <button onclick="loadSafetyAlerts()">⚠️ Active Alerts</button>
+                <button onclick="loadSchoolZones()">🚸 School Zones</button>
+                <button onclick="loadWeatherAlerts()">🌧️ Weather Safety</button>
+            </div>
+            <div class="form-group">
+                <label>👤 Get Safety Recommendations</label>
+                <select id="safetyUserType">
+                    <option value="commuter">Daily Commuter</option>
+                    <option value="tourist">Tourist/Visitor</option>
+                    <option value="delivery">Delivery Driver</option>
+                    <option value="elderly">Elderly Person</option>
+                    <option value="student">Student</option>
+                </select>
+                <button onclick="getSafetyRecommendations()" style="margin-top: 0.5rem;">🛡️ Get Recommendations</button>
+            </div>
+            <div id="safetyResult"></div>
+        </div>
+        <div id="zones" class="tab-content">
+            <h2>🏙️ Nagpur Administrative Zones</h2>
+            <button onclick="loadZones()">🔄 Load Zones Data</button>
+            <div id="zonesResult"></div>
+        </div>
+
+        <!-- API Documentation Tab -->
+        <div id="api" class="tab-content">
+            <h2>🔧 API Documentation</h2>
+            
+            <div class="api-endpoint">
+                <h3><span class="method">GET</span>/api/health</h3>
+                <p>Health check endpoint to verify API status</p>
+                <button onclick="testEndpoint('/api/health', 'GET')">Test Endpoint</button>
+            </div>
+
+            <div class="api-endpoint">
+                <h3><span class="method post">POST</span>/api/estimate</h3>
+                <p>Get traffic time estimate between two locations</p>
+                <p><strong>Body:</strong> <code>{ "from": Location, "to": Location, "departureTime": "ISO string" }</code></p>
+            </div>
+
+            <div class="api-endpoint">
+                <h3><span class="method post">POST</span>/api/route</h3>
+                <p>Get optimized route with traffic-aware navigation</p>
+                <p><strong>Body:</strong> <code>{ "from": Location, "to": Location, "departureTime": "ISO string", "preferences": {} }</code></p>
+            </div>
+
+            <div class="api-endpoint">
+                <h3><span class="method">GET</span>/api/zones</h3>
+                <p>Get all 11 administrative zones of Nagpur city</p>
+                <button onclick="testEndpoint('/api/zones', 'GET')">Test Endpoint</button>
+            </div>
+
+            <div id="apiResult"></div>
+        </div>
+    </div>
+
+    <script>
+        // Add error handling for debugging
+        window.onerror = function(msg, url, lineNo, columnNo, error) {
+            console.error('JavaScript Error:', msg, 'at', url, ':', lineNo, ':', columnNo);
+            console.error('Error object:', error);
+            return false;
+        };
+
+        // Check system status on load
+        window.onload = function() {
+            console.log('Page loaded, initializing...');
+            
+            // Test tab functionality
+            console.log('Testing tab elements...');
+            const tabButtons = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            console.log('Found', tabButtons.length, 'tab buttons and', tabContents.length, 'tab contents');
+            
+            // List all tab IDs
+            tabContents.forEach(tab => {
+                console.log('Tab content found:', tab.id);
+            });
+            
+            // Set a timeout for system status check
+            setTimeout(() => {
+                const statusEl = document.getElementById('systemStatus');
+                if (statusEl && statusEl.innerHTML.includes('Checking...')) {
+                    console.warn('System status check timed out');
+                    statusEl.innerHTML = '<span class="status-indicator status-warning"></span><span>System Status: <strong>Timeout ⚠️</strong></span>';
+                }
+            }, 10000); // 10 second timeout
+            
+            checkSystemStatus();
+            // Pre-fill with example coordinates
+            document.getElementById('fromLat').value = '21.1458';
+            document.getElementById('fromLng').value = '79.0882';
+            document.getElementById('fromAddress').value = 'Zero Mile Monument';
+            document.getElementById('toLat').value = '21.1619';
+            document.getElementById('toLng').value = '79.0865';
+            document.getElementById('toAddress').value = 'Medical Square';
+            
+            // Copy to route form
+            document.getElementById('routeFromLat').value = '21.1458';
+            document.getElementById('routeFromLng').value = '79.0882';
+            document.getElementById('routeFromAddress').value = 'Zero Mile Monument';
+            document.getElementById('routeToLat').value = '21.1619';
+            document.getElementById('routeToLng').value = '79.0865';
+            document.getElementById('routeToAddress').value = 'Medical Square';
+            
+            // Copy to parking form
+            document.getElementById('parkingLat').value = '21.1619';
+            document.getElementById('parkingLng').value = '79.0865';
+            document.getElementById('parkingAddress').value = 'Medical Square';
+            
+            // Set up tab navigation using event delegation
+            console.log('Setting up tab navigation...');
+            const tabContainer = document.querySelector('.tabs');
+            if (tabContainer) {
+                tabContainer.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('tab')) {
+                        const tabName = e.target.getAttribute('data-tab');
+                        console.log('Tab clicked:', tabName);
+                        if (tabName) {
+                            showTab(tabName);
+                        }
+                    }
+                });
+                console.log('Tab navigation set up successfully');
+            } else {
+                console.error('Tab container not found');
+            }
+            
+            // Also add individual event listeners as backup
+            document.querySelectorAll('.tab').forEach(button => {
+                button.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const tabName = this.getAttribute('data-tab');
+                    if (tabName) {
+                        console.log('Individual event listener triggered for tab:', tabName);
+                        showTab(tabName);
+                    }
+                });
+            });
+        };
+
+        function showTab(tabName) {
+            console.log('showTab called with:', tabName);
+            
+            try {
+                // Hide all tab contents
+                const allTabContents = document.querySelectorAll('.tab-content');
+                console.log('Found tab contents:', allTabContents.length);
+                
+                allTabContents.forEach(tab => {
+                    tab.classList.remove('active');
+                    tab.style.display = 'none'; // Force hide
+                });
+                
+                // Remove active class from all tab buttons
+                const allTabButtons = document.querySelectorAll('.tab');
+                console.log('Found tab buttons:', allTabButtons.length);
+                
+                allTabButtons.forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                
+                // Show selected tab content
+                const targetTab = document.getElementById(tabName);
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                    targetTab.style.display = 'block'; // Force show
+                    console.log('Successfully activated tab:', tabName);
+                } else {
+                    console.error('Tab not found:', tabName);
+                    return;
+                }
+                
+                // Add active class to clicked button using data-tab attribute
+                const clickedButton = document.querySelector(`button[data-tab="${tabName}"]`);
+                if (clickedButton) {
+                    clickedButton.classList.add('active');
+                    console.log('Activated button for tab:', tabName);
+                } else {
+                    console.error('Button not found for tab:', tabName);
+                }
+                
+            } catch (error) {
+                console.error('Error in showTab:', error);
+            }
+        }
+
+        async function checkSystemStatus() {
+            console.log('Checking system status...');
+            const statusEl = document.getElementById('systemStatus');
+            
+            try {
+                // Try to fetch health status
+                const response = await fetch('/api/health', {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Health check response:', data);
+                
+                if (data.status === 'healthy') {
+                    statusEl.innerHTML = '<span class="status-indicator status-healthy"></span><span>System Status: <strong>Operational ✅</strong></span>';
+                } else {
+                    statusEl.innerHTML = '<span class="status-indicator status-warning"></span><span>System Status: <strong>Warning ⚠️</strong></span>';
+                }
+            } catch (error) {
+                console.error('Health check failed:', error);
+                if (statusEl) {
+                    statusEl.innerHTML = '<span class="status-indicator status-error"></span><span>System Status: <strong>Error ❌</strong></span>';
+                } else {
+                    console.error('systemStatus element not found');
+                }
+            }
+        }
+
+        document.getElementById('estimateForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            console.log('Estimate form submitted');
+            
+            const resultDiv = document.getElementById('estimateResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Getting traffic estimate...</div>';
+            
+            try {
+                const requestData = {
+                    from: {
+                        latitude: parseFloat(document.getElementById('fromLat').value),
+                        longitude: parseFloat(document.getElementById('fromLng').value),
+                        address: document.getElementById('fromAddress').value,
+                        ward: '',
+                        zone: ''
+                    },
+                    to: {
+                        latitude: parseFloat(document.getElementById('toLat').value),
+                        longitude: parseFloat(document.getElementById('toLng').value),
+                        address: document.getElementById('toAddress').value,
+                        ward: '',
+                        zone: ''
+                    }
+                };
+                
+                const departureTime = document.getElementById('departureTime').value;
+                if (departureTime) {
+                    requestData.departureTime = new Date(departureTime).toISOString();
+                }
+                
+                console.log('Sending estimate request:', requestData);
+                
+                const response = await fetch('/api/estimate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+                
+                const data = await response.json();
+                console.log('Estimate response:', data);
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🚗 Traffic Estimate Results</h3>
+                            <p><strong>⏱️ Estimated Duration:</strong> ${data.estimate.estimatedDuration} minutes</p>
+                            <p><strong>🎯 Confidence Level:</strong> ${Math.round(data.estimate.confidenceLevel * 100)}%</p>
+                            <p><strong>⚠️ Risk Factors:</strong> ${data.estimate.riskFactors?.length || 0} identified</p>
+                            ${data.estimate.riskFactors?.length > 0 ? 
+                                '<ul>' + data.estimate.riskFactors.map(risk => `<li>${risk.description} (${risk.type})</li>`).join('') + '</ul>' 
+                                : ''}
+                            <p><strong>🕒 Generated:</strong> ${new Date(data.timestamp).toLocaleString()}</p>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to get estimate');
+                }
+            } catch (error) {
+                console.error('Estimate error:', error);
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        });
+
+        document.getElementById('routeForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const resultDiv = document.getElementById('routeResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Optimizing route...</div>';
+            
+            const requestData = {
+                from: {
+                    latitude: parseFloat(document.getElementById('routeFromLat').value),
+                    longitude: parseFloat(document.getElementById('routeFromLng').value),
+                    address: document.getElementById('routeFromAddress').value,
+                    ward: '',
+                    zone: ''
+                },
+                to: {
+                    latitude: parseFloat(document.getElementById('routeToLat').value),
+                    longitude: parseFloat(document.getElementById('routeToLng').value),
+                    address: document.getElementById('routeToAddress').value,
+                    ward: '',
+                    zone: ''
+                }
+            };
+            
+            try {
+                const response = await fetch('/api/route', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🛣️ Optimized Route</h3>
+                            <p><strong>📍 Route ID:</strong> ${data.route.id}</p>
+                            <p><strong>🎯 Waypoints:</strong> ${data.route.waypoints?.length || 0}</p>
+                            <p><strong>⚠️ Risk Level:</strong> ${data.route.riskLevel || 'Low'}</p>
+                            <p><strong>🚧 Restrictions:</strong> ${data.route.restrictions?.length || 0}</p>
+                            ${data.alternatives?.length > 0 ? `<p><strong>🔄 Alternatives:</strong> ${data.alternatives.length} available</p>` : ''}
+                            <p><strong>🕒 Generated:</strong> ${new Date(data.timestamp).toLocaleString()}</p>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to get route');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        });
+
+        async function loadZones() {
+            const resultDiv = document.getElementById('zonesResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Loading zones data...</div>';
+            
+            try {
+                const response = await fetch('/api/zones');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const zonesHtml = data.zones.map(zone => `
+                        <div class="zone-card">
+                            <h4>${zone.name}</h4>
+                            <p>${zone.description}</p>
+                            <small>Zone ID: ${zone.id}</small>
+                        </div>
+                    `).join('');
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🏙️ Nagpur Administrative Zones</h3>
+                            <p><strong>Total Zones:</strong> ${data.totalZones}</p>
+                            <p><strong>Total Wards:</strong> ${data.totalWards}</p>
+                            <p><strong>Central Reference:</strong> ${data.centralReference.name}</p>
+                            <div class="zone-grid">${zonesHtml}</div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to load zones');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        document.getElementById('parkingForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const resultDiv = document.getElementById('parkingResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Finding parking spots...</div>';
+            
+            const requestData = {
+                destination: {
+                    latitude: parseFloat(document.getElementById('parkingLat').value),
+                    longitude: parseFloat(document.getElementById('parkingLng').value),
+                    address: document.getElementById('parkingAddress').value
+                },
+                userType: document.getElementById('parkingUserType').value,
+                duration: parseFloat(document.getElementById('parkingDuration').value)
+            };
+            
+            try {
+                const response = await fetch('/api/parking', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const recommendationsHtml = data.recommendations.map(rec => `
+                        <div class="zone-card">
+                            <h4>${rec.spot.location.address}</h4>
+                            <p><strong>Type:</strong> ${rec.spot.type}</p>
+                            <p><strong>Walking Time:</strong> ${rec.walkingTime} minutes</p>
+                            <p><strong>Cost:</strong> ₹${rec.totalCost}</p>
+                            <p><strong>Availability:</strong> ${rec.availability}</p>
+                            <p><strong>Available Spots:</strong> ${rec.spot.availableSpots}/${rec.spot.capacity}</p>
+                            <p>${rec.recommendation}</p>
+                        </div>
+                    `).join('');
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🅿️ Parking Recommendations</h3>
+                            <p><strong>Destination:</strong> ${data.destination.address}</p>
+                            <p><strong>User Type:</strong> ${data.userType}</p>
+                            <p><strong>Duration:</strong> ${data.duration} hours</p>
+                            <p><strong>Options Found:</strong> ${data.totalOptions}</p>
+                            <div class="zone-grid">${recommendationsHtml}</div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to find parking');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        });
+
+        async function loadHotspots() {
+            const resultDiv = document.getElementById('congestionResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Loading congestion hotspots...</div>';
+            
+            try {
+                const response = await fetch('/api/congestion?type=hotspots');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const hotspotsHtml = data.hotspots.map(hotspot => `
+                        <div class="zone-card" style="border-left-color: ${getColorForCongestion(hotspot.currentCongestionLevel)}">
+                            <h4>${hotspot.name}</h4>
+                            <p><strong>Congestion:</strong> ${hotspot.currentCongestionLevel.toUpperCase()}</p>
+                            <p><strong>Delay:</strong> ${hotspot.averageDelay} minutes</p>
+                            <p><strong>Peak Hours:</strong> ${hotspot.peakHours.join(', ')}</p>
+                            <p><strong>Causes:</strong> ${hotspot.causes.join(', ')}</p>
+                        </div>
+                    `).join('');
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🚨 Current Traffic Hotspots</h3>
+                            <p><strong>Total Hotspots:</strong> ${data.totalHotspots}</p>
+                            <p><strong>Severe Congestion:</strong> ${data.severeCongestion} areas</p>
+                            <div class="zone-grid">${hotspotsHtml}</div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to load hotspots');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function getPeakHourAdvice() {
+            const resultDiv = document.getElementById('congestionResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Getting peak hour advice...</div>';
+            
+            const userType = document.getElementById('congestionUserType').value;
+            
+            try {
+                const response = await fetch(`/api/congestion?type=advice&userType=${userType}&lat=21.1458&lng=79.0882`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>⏰ Peak Hour Advice</h3>
+                            <p><strong>User Type:</strong> ${data.userType}</p>
+                            <p><strong>Current Status:</strong> ${data.advice.currentStatus}</p>
+                            <h4>📋 Recommendations:</h4>
+                            <ul>${data.advice.recommendations.map(rec => `<li>${rec}</li>`).join('')}</ul>
+                            <h4>⏰ Best Travel Times:</h4>
+                            <ul>${data.advice.bestTimes.map(time => `<li>${time}</li>`).join('')}</ul>
+                            ${data.advice.routesToAvoid.length > 0 ? 
+                                `<h4>🚫 Routes to Avoid:</h4><ul>${data.advice.routesToAvoid.map(route => `<li>${route}</li>`).join('')}</ul>` 
+                                : ''}
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to get advice');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function loadSafetyAlerts() {
+            const resultDiv = document.getElementById('safetyResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Loading safety alerts...</div>';
+            
+            try {
+                const response = await fetch('/api/safety?type=alerts');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const alertsHtml = data.alerts.map(alert => `
+                        <div class="zone-card" style="border-left-color: ${getColorForSeverity(alert.severity)}">
+                            <h4>${alert.title}</h4>
+                            <p><strong>Type:</strong> ${alert.type.replace('_', ' ')}</p>
+                            <p><strong>Severity:</strong> ${alert.severity.toUpperCase()}</p>
+                            <p><strong>Location:</strong> ${alert.location.address}</p>
+                            <p><strong>Description:</strong> ${alert.description}</p>
+                            <p><strong>Reported:</strong> ${new Date(alert.timeReported).toLocaleString()}</p>
+                        </div>
+                    `).join('');
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>⚠️ Active Safety Alerts</h3>
+                            <p><strong>Total Alerts:</strong> ${data.totalAlerts}</p>
+                            <p><strong>Critical Alerts:</strong> ${data.criticalAlerts}</p>
+                            <div class="zone-grid">${alertsHtml}</div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to load alerts');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function loadSchoolZones() {
+            const resultDiv = document.getElementById('safetyResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Loading school zone safety...</div>';
+            
+            try {
+                const response = await fetch('/api/safety?type=school-zones');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const zonesHtml = data.schoolZoneSafety.activeZones.map(zone => `
+                        <div class="zone-card">
+                            <h4>${zone.name}</h4>
+                            <p><strong>Speed Limit:</strong> ${zone.speedLimit} km/h</p>
+                            <p><strong>Active Hours:</strong> ${zone.activeHours.join(', ')}</p>
+                            <p><strong>Risk Level:</strong> ${zone.riskLevel.toUpperCase()}</p>
+                            <p><strong>Instructions:</strong> ${zone.specialInstructions.join(', ')}</p>
+                        </div>
+                    `).join('');
+                    
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🚸 School Zone Safety</h3>
+                            <h4>📋 Current Recommendations:</h4>
+                            <ul>${data.schoolZoneSafety.recommendations.map(rec => `<li>${rec}</li>`).join('')}</ul>
+                            <h4>⏰ Peak Hours:</h4>
+                            <ul>${data.schoolZoneSafety.peakHours.map(hour => `<li>${hour}</li>`).join('')}</ul>
+                            <h4>🏫 Active School Zones:</h4>
+                            <div class="zone-grid">${zonesHtml}</div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to load school zones');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function loadWeatherAlerts() {
+            const resultDiv = document.getElementById('safetyResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Loading weather safety alerts...</div>';
+            
+            try {
+                const response = await fetch('/api/safety?type=weather-alerts');
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🌧️ Weather Safety Information</h3>
+                            <p><strong>Current Conditions:</strong> ${data.weatherSafety.currentConditions}</p>
+                            <p><strong>Active Weather Alerts:</strong> ${data.weatherSafety.alerts.length}</p>
+                            <h4>🚗 Driving Recommendations:</h4>
+                            <ul>${data.weatherSafety.drivingRecommendations.map(rec => `<li>${rec}</li>`).join('')}</ul>
+                            <h4>🌊 Flood-Prone Areas:</h4>
+                            <ul>${data.weatherSafety.floodProneAreas.map(area => `<li>${area.address}</li>`).join('')}</ul>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to load weather alerts');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        async function getSafetyRecommendations() {
+            const resultDiv = document.getElementById('safetyResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Getting safety recommendations...</div>';
+            
+            const userType = document.getElementById('safetyUserType').value;
+            
+            try {
+                const response = await fetch(`/api/safety?type=recommendations&userType=${userType}&lat=21.1458&lng=79.0882&timeOfDay=morning`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="result">
+                            <h3>🛡️ Safety Recommendations</h3>
+                            <p><strong>User Type:</strong> ${data.recommendations.userType}</p>
+                            <p><strong>Time of Day:</strong> ${data.recommendations.timeOfDay}</p>
+                            <p><strong>Safety Score:</strong> ${data.recommendations.safetyScore}/10</p>
+                            <p><strong>Nearby Alerts:</strong> ${data.recommendations.alertsNearby.length}</p>
+                            <h4>📋 Recommendations:</h4>
+                            <ul>${data.recommendations.recommendations.map(rec => `<li>${rec}</li>`).join('')}</ul>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.message || 'Failed to get recommendations');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ Error</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        function getColorForCongestion(level) {
+            const colors = {
+                'low': '#4CAF50',
+                'medium': '#FF9800', 
+                'high': '#FF5722',
+                'severe': '#f44336'
+            };
+            return colors[level] || '#2196F3';
+        }
+
+        function getColorForSeverity(severity) {
+            const colors = {
+                'low': '#4CAF50',
+                'medium': '#FF9800',
+                'high': '#FF5722', 
+                'critical': '#f44336'
+            };
+            return colors[severity] || '#2196F3';
+        }
+
+        // Test endpoint function for API documentation (inline version)
+        async function testEndpointInline(endpoint, method = 'GET') {
+            const resultDiv = document.getElementById('apiResult');
+            resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div>Testing endpoint...</div>';
+            
+            try {
+                const response = await fetch(endpoint, { method });
+                const data = await response.json();
+                
+                resultDiv.innerHTML = `
+                    <div class="result">
+                        <h3>🔧 API Test Result</h3>
+                        <p><strong>Endpoint:</strong> ${method} ${endpoint}</p>
+                        <p><strong>Status:</strong> ${response.status} ${response.statusText}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    </div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="result error"><h3>❌ API Test Failed</h3><p>${error.message}</p></div>`;
+            }
+        }
+
+        // Test endpoint function for API documentation
+        async function testEndpoint(endpoint, method = 'GET') {
+            try {
+                const response = await fetch(endpoint, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const data = await response.json();
+                
+                // Create a modal or alert to show the result
+                const resultWindow = window.open('', '_blank', 'width=600,height=400,scrollbars=yes');
+                resultWindow.document.write(`
+                    <html>
+                        <head>
+                            <title>API Test Result - ${endpoint}</title>
+                            <style>
+                                body { font-family: monospace; padding: 20px; background: #f5f5f5; }
+                                .header { background: #333; color: white; padding: 10px; margin: -20px -20px 20px -20px; }
+                                .status { color: ${response.ok ? 'green' : 'red'}; font-weight: bold; }
+                                pre { background: white; padding: 15px; border-radius: 5px; overflow: auto; }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="header">
+                                <h2>🚦 API Test Result</h2>
+                                <p><strong>Endpoint:</strong> ${method} ${endpoint}</p>
+                                <p class="status">Status: ${response.status} ${response.statusText}</p>
+                            </div>
+                            <h3>Response:</h3>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </body>
+                    </html>
+                `);
+                resultWindow.document.close();
+                
+            } catch (error) {
+                alert(`API Test Failed: ${error.message}`);
+            }
+        }
+    </script>
+</body>
+</html>
